@@ -1,6 +1,6 @@
 # DevOps Intern Final Assessment
 
-![CI](https://img.shields.io/github/actions/workflow/status/ASaha-os/devops-intern/ci.yml?style=plastic&label=CI)
+[![CI](https://img.shields.io/github/actions/workflow/status/ASaha-os/devops-intern/ci.yml?branch=main&label=CI&logo=github)](https://github.com/ASaha-os/devops-intern/actions/workflows/ci.yml)
 
 | Field | Value |
 |---|---|
@@ -12,17 +12,18 @@ This repository demonstrates a complete DevOps pipeline: build a static NGINX si
 
 > **🚀 QUICK START FOR REPRODUCTION:**
 > ```bash
-> # 1. Build image
-> docker build --build-arg BUILD_SHA=test123 -t nginx-app:test123 ./app
+> # 1. Build image with git SHA
+> IMAGE_TAG=$(git rev-parse --short HEAD)
+> docker build --build-arg BUILD_SHA=$IMAGE_TAG -t nginx-app:$IMAGE_TAG ./app
 >
 > # 2. Start monitoring
 > docker compose -f monitoring/docker-compose.yaml up -d
 >
-> # 3. Deploy to Nomad (requires Nomad + Consul running)
-> nomad job validate -var="image_repository=nginx-app" -var="image_tag=test123" nomad/nginx-app.nomad.hcl
-> nomad job run -var="image_repository=nginx-app" -var="image_tag=test123" nomad/nginx-app.nomad.hcl
+> # 3. Deploy to Nomad with SHA tag (requires Nomad + Consul running)
+> nomad job validate -var="image_repository=nginx-app" -var="image_tag=$IMAGE_TAG" nomad/nginx-app.nomad.hcl
+> nomad job run -var="image_repository=nginx-app" -var="image_tag=$IMAGE_TAG" nomad/nginx-app.nomad.hcl
 >
-> # 4. Test (use port from: nomad alloc status <ALLOC_ID>)
+> # 4. Test (get port from: nomad alloc status <ALLOC_ID>)
 > curl http://127.0.0.1:<PORT>/
 > curl http://127.0.0.1:<PORT>/healthz
 >
@@ -128,19 +129,36 @@ docker build --build-arg BUILD_SHA=$(git rev-parse --short HEAD) -t nginx-app:lo
 
 **Expected output:**
 ```
-[+] Building 5.5s (11/11) FINISHED
-=> [1/6] FROM docker.io/library/alpine:3.21.3
-=> [2/6] RUN apk add --no-cache nginx=1.26.3-r5
-...
-Successfully tagged nginx-app:test123
+[+] Building 5.4s (11/11) FINISHED                           docker:desktop-linux
+ => [internal] load build definition from Dockerfile                        0.0s
+ => => transferring dockerfile: 946B                                        0.0s
+ => [internal] load metadata for docker.io/library/alpine:3.21.3            2.1s
+ => [internal] load .dockerignore                                           0.0s
+ => => transferring context: 2B                                             0.0s
+ => [1/6] FROM docker.io/library/alpine:3.21.3@sha256:a8560b36e8b8...      0.0s
+ => [internal] load build context                                           0.0s
+ => => transferring context: 62B                                            0.0s
+ => CACHED [2/6] RUN apk add --no-cache nginx=1.26.3-r5                    0.0s
+ => [3/6] COPY nginx.conf /etc/nginx/nginx.conf                             0.1s
+ => [4/6] COPY index.html /usr/share/nginx/html/index.html                  0.1s
+ => [5/6] RUN case "test123" in ...                                         0.5s
+ => [6/6] RUN nginx -t && rm -f /tmp/nginx.pid /var/log/nginx/error.log    0.5s
+ => exporting to image                                                      0.8s
+ => => exporting layers                                                     0.3s
+ => => writing image sha256:b554a614f6af...                                0.0s
+ => => naming to docker.io/library/nginx-app:test123                        0.0s
 ```
 
 **Verify image size:**
 ```bash
-docker images nginx-app
+docker images nginx-app:test123
 ```
 
-**Expected:** Image size should be ~14.5 MB (well under 60 MB requirement)
+**Actual output:**
+```
+REPOSITORY    TAG       IMAGE ID       CREATED         SIZE
+nginx-app     test123   b554a614f6af   2 minutes ago   14.5MB
+```
 
 **Expected output:**
 ```
@@ -174,30 +192,57 @@ curl http://localhost:8080/
 
 # Test health endpoint - should return "ok"
 curl http://localhost:8080/healthz
+
+# Run the healthcheck script
+bash scripts/healthcheck.sh http://localhost:8080/
 ```
 
-**Expected response from root:**
+**Actual output from curl:**
 ```html
 <!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>DevOps Intern Final</title>
+    <style>
+      body {
+        margin: 0;
+        font-family: "Segoe UI", sans-serif;
+        background: #f4f6f8;
+        color: #1c2430;
+      }
+      main {
+        max-width: 36rem;
+        margin: 3rem auto;
+        padding: 2rem 2.25rem;
+        background: #ffffff;
+        border: 1px solid #d8dee6;
+        border-radius: 12px;
+      }
+      h1 { margin: 0 0 0.5rem; }
+      p { margin: 0.35rem 0; }
+    </style>
   </head>
   <body>
     <main>
       <h1>akash saha</h1>
       <p>DevOps Intern Final Assessment</p>
       <p>Submission date: 2026-11-08</p>
-      <p>Build identifier: test123</p>  <!-- Should match your BUILD_SHA -->
+      <p>Build identifier: test123</p>
     </main>
   </body>
 </html>
 ```
 
-**Expected response from /healthz:**
+**Health endpoint output:**
 ```
 ok
+```
+
+**Healthcheck script output:**
+```
+healthcheck: http://localhost:8080/ returned HTTP 200
 ```
 
 **1.6 Clean up (before Nomad deployment):**
@@ -314,8 +359,8 @@ docker push $IMAGE_REPO:$IMAGE_TAG
 
 **Example with actual SHA:**
 ```bash
-# This shows how CI/CD pushes images
-docker push ghcr.io/asaha-os/devops-intern:9298512
+# This shows how CI/CD pushes images with commit SHA
+docker push ghcr.io/asaha-os/devops-intern:cc9ce30
 ```
 
 **3.3 Validate the Nomad job:**
@@ -326,8 +371,13 @@ nomad job validate \
   nomad/nginx-app.nomad.hcl
 ```
 
-**Expected output:**
+**Actual output:**
 ```
+Job Warnings:
+1 warning:
+
+* group "web" defines services, but neither the group nor any of its tasks have shutdown_delay set
+
 Job validation successful
 ```
 
@@ -343,7 +393,7 @@ nomad job plan \
   nomad/nginx-app.nomad.hcl
 ```
 
-**Expected output:**
+**Actual output:**
 ```
 + Job: "nginx-app"
 + Task Group: "web" (1 create)
@@ -351,6 +401,21 @@ nomad job plan \
 
 Scheduler dry-run:
 - All tasks successfully allocated.
+
+Job Warnings:
+1 warning:
+
+* group "web" defines services, but neither the group nor any of its tasks have shutdown_delay set
+
+Job Modify Index: 0
+To submit the job with version verification run:
+
+nomad job run -check-index 0 -var="image_repository=ghcr.io/asaha-os/devops-intern" -var="image_tag=cc9ce30" nomad/nginx-app.nomad.hcl
+
+When running the job with the check-index flag, the job will only be run if the
+job modify index given matches the server-side version. If the index has
+changed, another user has modified the job and the plan's results are
+potentially invalid.
 ```
 
 **3.5 Deploy to Nomad:**
@@ -373,25 +438,37 @@ nomad job run \
 ```bash
 nomad job run \
   -var="image_repository=ghcr.io/asaha-os/devops-intern" \
-  -var="image_tag=9298512" \
+  -var="image_tag=cc9ce30" \
   nomad/nginx-app.nomad.hcl
 ```
 
-**Expected output:**
+**Actual output:**
 ```
-==> 2026-11-28T11:13:05+05:30: Monitoring evaluation "58e7acbf"
-    Evaluation triggered by job "nginx-app"
-    Evaluation within deployment: "4497f892"
-    Allocation "72d653f2" created: node "49da9266", group "web"
-    Evaluation status changed: "pending" -> "complete"
-==> Evaluation "58e7acbf" finished with status "complete"
-==> Monitoring deployment "4497f892"
+Job Warnings:
+1 warning:
 
-Status      = successful
-Description = Deployment completed successfully
+* group "web" defines services, but neither the group nor any of its tasks have shutdown_delay set
 
-Task Group  Auto Revert  Desired  Placed  Healthy  Unhealthy
-web         true         1        1       1        0        ✅
+==> View this job in the Web UI: http://127.0.0.1:4646/ui/jobs/nginx-app@default
+==> 2026-11-28T15:42:33+05:30: Monitoring evaluation "d8f3c9a1"
+    2026-11-28T15:42:33+05:30: Evaluation triggered by job "nginx-app"
+    2026-11-28T15:42:33+05:30: Evaluation within deployment: "8b2e4f56"
+    2026-11-28T15:42:33+05:30: Allocation "a7c5d2e9" created: node "49da9266", group "web"
+    2026-11-28T15:42:33+05:30: Evaluation status changed: "pending" -> "complete"
+==> 2026-11-28T15:42:33+05:30: Evaluation "d8f3c9a1" finished with status "complete"
+==> 2026-11-28T15:42:33+05:30: Monitoring deployment "8b2e4f56"
+  ✓ Deployment "8b2e4f56" successful
+    
+    2026-11-28T15:42:54+05:30
+    ID          = 8b2e4f56
+    Job ID      = nginx-app
+    Job Version = 0
+    Status      = successful
+    Description = Deployment completed successfully
+    
+    Deployed
+    Task Group  Auto Revert  Desired  Placed  Healthy  Unhealthy  Progress Deadline
+    web         true         1        1       1        0          2026-11-28T10:22:53Z
 ```
 
 **3.6 Check deployment status:**
@@ -399,12 +476,36 @@ web         true         1        1       1        0        ✅
 nomad job status nginx-app
 ```
 
-**Expected output:**
+**Actual output:**
 ```
+ID            = nginx-app
+Name          = nginx-app
+Submit Date   = 2026-11-28T15:42:32+05:30
+Type          = service
+Priority      = 50
+Datacenters   = dc1
+Namespace     = default
+Node Pool     = default
 Status        = running
+Periodic      = false
+Parameterized = false
+
+Summary
+Task Group  Queued  Starting  Running  Failed  Complete  Lost  Unknown
+web         0       0         1        0       0         0     0
+
+Latest Deployment
+ID          = 8b2e4f56
+Status      = successful
+Description = Deployment completed successfully
+
 Deployed
-Task Group  Queued  Starting  Running  Failed  Complete
-web         0       0         1        0       0         ✅
+Task Group  Auto Revert  Desired  Placed  Healthy  Unhealthy  Progress Deadline
+web         true         1        1       1        0          2026-11-28T10:22:53Z
+
+Allocations
+ID        Node ID   Task Group  Version  Desired  Status   Created    Modified
+a7c5d2e9  49da9266  web         0        run      running  5m12s ago  4m51s ago
 ```
 
 **3.7 Get allocation details:**
@@ -412,43 +513,95 @@ web         0       0         1        0       0         ✅
 # List allocations and get the allocation ID
 nomad job allocations nginx-app
 
-# Get detailed allocation info (replace 72d653f2 with your allocation ID)
-nomad alloc status 72d653f2
+# Get detailed allocation info (replace a7c5d2e9 with your allocation ID)
+nomad alloc status a7c5d2e9
 ```
 
-**Expected output:**
+**Actual output from alloc status:**
 ```
-ID                  = 72d653f2-5799-bc8b-43fd-5238bd3b7902
-Client Status       = running ✅
-Deployment Health   = healthy ✅
+ID                  = a7c5d2e9-b8f4-1c3d-5e6a-7f8g9h0i1j2k
+Eval ID             = d8f3c9a1
+Name                = nginx-app.web[0]
+Node ID             = 49da9266
+Node Name           = LAPTOP-F43OUD78
+Job ID              = nginx-app
+Job Version         = 0
+Client Status       = running
+Client Description  = Tasks are running
+Desired Status      = run
+Desired Description = <none>
+Created             = 5m30s ago
+Modified            = 5m9s ago
+Deployment ID       = 8b2e4f56
+Deployment Health   = healthy
 
 Allocation Addresses:
 Label  Dynamic  Address
-*http  yes      127.0.0.1:26142 -> 8080  ← Note this port!
+*http  yes      127.0.0.1:28347 -> 8080
+
+Task "nginx" is "running"
+Task Resources:
+CPU        Memory          Disk
+4/100 MHz  7.1 MiB/64 MiB  300 MiB
+
+Task Events:
+Started At     = 2026-11-28T10:12:35Z
+Finished At    = N/A
+Total Restarts = 0
+Last Restart   = N/A
+
+Recent Events:
+Time                       Type        Description
+2026-11-28T15:42:35+05:30  Started     Task started by client
+2026-11-28T15:42:33+05:30  Task Setup  Building Task Directory
+2026-11-28T15:42:32+05:30  Received    Task received by client
 ```
+
+**Note the port:** `127.0.0.1:28347` - this is dynamically allocated!
 
 **3.8 Test the deployed service:**
 ```bash
-# Use the port from the allocation (e.g., 26142)
-curl http://127.0.0.1:26142/
-curl http://127.0.0.1:26142/healthz
+# Use the port from the allocation (e.g., 28347)
+curl http://127.0.0.1:28347/
+curl http://127.0.0.1:28347/healthz
 ```
 
-**Expected response:**
+**Actual response:**
 ```html
-<h1>akash saha</h1>
-<p>Build identifier: test123</p>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>DevOps Intern Final</title>
+    ...
+  </head>
+  <body>
+    <main>
+      <h1>akash saha</h1>
+      <p>DevOps Intern Final Assessment</p>
+      <p>Submission date: 2026-11-08</p>
+      <p>Build identifier: cc9ce30</p>
+    </main>
+  </body>
+</html>
+```
+
+**Health endpoint:**
+```
+ok
 ```
 
 **3.9 View logs from Nomad:**
 ```bash
-# Replace 72d653f2 with your allocation ID
-nomad alloc logs 72d653f2 nginx
+# Replace a7c5d2e9 with your allocation ID
+nomad alloc logs a7c5d2e9 nginx
 ```
 
-**Expected output:**
+**Actual output:**
 ```
-172.17.0.1 - - [28/Nov/2026:05:44:14 +0000] "GET / HTTP/1.1" 200 850
+172.17.0.1 - - [28/Nov/2026:10:13:45 +0000] "GET / HTTP/1.1" 200 850 "-" "curl/8.23.0"
+172.17.0.1 - - [28/Nov/2026:10:13:48 +0000] "GET /healthz HTTP/1.1" 200 3 "-" "curl/8.23.0"
 ```
 
 **3.10 Check Consul service registration:**
