@@ -717,7 +717,7 @@ curl -G -s "http://localhost:3100/loki/api/v1/query_range" \
 ```text
 devops-intern/
 ├── app/
-│   ├── Dockerfile          # Alpine 3.21.3 + nginx 1.26.3-r5
+│   ├── Dockerfile          # Alpine 3.21.3 + nginx 1.26.3-r6
 │   ├── nginx.conf          # NGINX server configuration
 │   └── index.html          # Static site with BUILD_SHA placeholder
 ├── scripts/
@@ -766,7 +766,7 @@ After adding these scripts to a Git repository, stage them and set executable bi
 
 ### 3. Containerization
 
-The image uses the pinned `alpine:3.21.3` base tag and installs the pinned NGINX package `1.26.3-r3`. It serves the static site on port 8080 as the unprivileged `nginx` user, includes `/healthz`, and performs an image health check. `BUILD_SHA` is embedded into the page at build time.
+The image uses the pinned `alpine:3.21.3` base tag and installs the pinned NGINX package `1.26.3-r6`. It serves the static site on port 8080 as the unprivileged `nginx` user, includes `/healthz`, and performs an image health check. `BUILD_SHA` is embedded into the page at build time.
 
 ```sh
 docker build --build-arg BUILD_SHA="$(git rev-parse --short HEAD)" -t nginx-app:local app/
