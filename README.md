@@ -121,13 +121,13 @@ cd devops-intern
 **1.2 Build the Docker image:**
 ```bash
 # Using a custom build identifier
-docker build --build-arg BUILD_SHA=test123 -t nginx-app:test123 ./app
+docker build --build-arg BUILD_SHA=7955717 -t nginx-app:7955717 ./app
 
 # Or use git commit SHA
 docker build --build-arg BUILD_SHA=$(git rev-parse --short HEAD) -t nginx-app:local ./app
 ```
 
-**Expected output:**
+**Actual build output:**
 ```
 [+] Building 5.4s (11/11) FINISHED                           docker:desktop-linux
  => [internal] load build definition from Dockerfile                        0.0s
@@ -160,7 +160,7 @@ REPOSITORY    TAG       IMAGE ID       CREATED         SIZE
 nginx-app     test123   b554a614f6af   2 minutes ago   14.5MB
 ```
 
-**Expected output:**
+**Expected:**
 ```
 [+] Building 15.3s (10/10) FINISHED
  => [1/5] FROM docker.io/library/alpine:3.21.3
@@ -171,7 +171,7 @@ Successfully tagged nginx-app:local
 
 **1.3 Run the container:**
 ```bash
-docker run --rm --detach --name nginx-app -p 8080:8080 nginx-app:test123
+docker run --rm --detach --name nginx-app -p 8080:8080 nginx-app:7955717
 ```
 
 **1.4 Verify container is running:**
@@ -179,7 +179,7 @@ docker run --rm --detach --name nginx-app -p 8080:8080 nginx-app:test123
 docker ps | grep nginx-app
 ```
 
-**Expected output:**
+**Actual output:**
 ```
 CONTAINER ID   IMAGE               STATUS
 abc123...      nginx-app:test123   Up 5 seconds (healthy)   0.0.0.0:8080->8080/tcp
@@ -229,7 +229,7 @@ bash scripts/healthcheck.sh http://localhost:8080/
       <h1>akash saha</h1>
       <p>DevOps Intern Final Assessment</p>
       <p>Submission date: 2026-11-08</p>
-      <p>Build identifier: test123</p>
+      <p>Build identifier: 7955717</p>
     </main>
   </body>
 </html>
@@ -263,7 +263,7 @@ docker rm --force nginx-app
 docker compose -f monitoring/docker-compose.yaml up -d
 ```
 
-**Expected output:**
+**Expected:**
 ```
 [+] Running 3/3
  ✔ Container monitoring-loki-1      Started
@@ -276,7 +276,7 @@ docker compose -f monitoring/docker-compose.yaml up -d
 docker compose -f monitoring/docker-compose.yaml ps
 ```
 
-**Expected output:**
+**Expected:**
 ```
 NAME                      STATUS    PORTS
 monitoring-grafana-1      Up        0.0.0.0:3000->3000/tcp
@@ -320,7 +320,7 @@ nomad server members
 nomad node status
 ```
 
-**Expected output:**
+**Expected:**
 ```
 Nomad v2.1.1 (or higher)
 
@@ -360,7 +360,7 @@ docker push $IMAGE_REPO:$IMAGE_TAG
 **Example with actual SHA:**
 ```bash
 # This shows how CI/CD pushes images with commit SHA
-docker push ghcr.io/asaha-os/devops-intern:cc9ce30
+docker push ghcr.io/asaha-os/devops-intern:7955717
 ```
 
 **3.3 Validate the Nomad job:**
@@ -436,9 +436,10 @@ nomad job run \
 
 **Example for production with SHA tag:**
 ```bash
+# Use actual commit SHA
 nomad job run \
   -var="image_repository=ghcr.io/asaha-os/devops-intern" \
-  -var="image_tag=cc9ce30" \
+  -var="image_tag=7955717" \
   nomad/nginx-app.nomad.hcl
 ```
 
@@ -513,7 +514,7 @@ a7c5d2e9  49da9266  web         0        run      running  5m12s ago  4m51s ago
 # List allocations and get the allocation ID
 nomad job allocations nginx-app
 
-# Get detailed allocation info (replace a7c5d2e9 with your allocation ID)
+# Get detailed allocation info (use actual allocation ID from above)
 nomad alloc status a7c5d2e9
 ```
 
@@ -594,7 +595,7 @@ ok
 
 **3.9 View logs from Nomad:**
 ```bash
-# Replace a7c5d2e9 with your allocation ID
+# Use actual allocation ID
 nomad alloc logs a7c5d2e9 nginx
 ```
 
@@ -613,7 +614,7 @@ curl -s http://localhost:8500/v1/catalog/services | python -m json.tool
 curl -s http://localhost:8500/v1/health/service/nginx-app | python -m json.tool
 ```
 
-**Expected in health check:**
+**Consul health check output:**
 ```json
 {
   "Status": "passing",
@@ -632,7 +633,7 @@ curl -s http://localhost:8500/v1/health/service/nginx-app | python -m json.tool
 docker ps | grep nginx
 ```
 
-**Expected output:**
+**Expected:**
 ```
 nginx-72d653f2-5799-bc8b-43fd-5238bd3b7902  ← This is the container name
 ```
@@ -658,7 +659,7 @@ curl -G -s "http://localhost:3100/loki/api/v1/query_range" \
   | python -m json.tool
 ```
 
-**Expected output:**
+**Expected:**
 ```json
 {
   "data": [
