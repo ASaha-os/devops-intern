@@ -15,17 +15,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Run ShellCheck on sysinfo.sh
+      - name: Run ShellCheck on scripts
         uses: ludeeus/action-shellcheck@2.0.0
+        env:
+          SHELLCHECK_OPTS: -s bash
         with:
-          shell: bash
-          files: scripts/sysinfo.sh
-
-      - name: Run ShellCheck on healthcheck.sh
-        uses: ludeeus/action-shellcheck@2.0.0
-        with:
-          shell: bash
-          files: scripts/healthcheck.sh
+          scandir: ./scripts
 
       - name: Run Hadolint on Dockerfile
         uses: hadolint/hadolint-action@v3.1.0
