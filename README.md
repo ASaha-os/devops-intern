@@ -5,7 +5,7 @@
 | Field | Value |
 |---|---|
 | Name | akash saha |
-| Submission date | 2026-11-08 |
+| Submission date | 2026-12-03 |
 | Project | DevOps Intern Final |
 
 This repository demonstrates a complete DevOps pipeline: build a static NGINX site, run CI/CD with GitHub Actions, publish to GitHub Container Registry (GHCR), deploy with HashiCorp Nomad + Consul, and aggregate logs with Grafana Loki.
