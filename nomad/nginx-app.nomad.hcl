@@ -3,8 +3,7 @@ variable "image_repository" {
 }
 
 variable "image_tag" {
-  type    = string
-  default = "latest"
+  type = string
 }
 
 job "nginx-app" {
@@ -77,3 +76,5 @@ job "nginx-app" {
     }
   }
 }
+
+# comment
